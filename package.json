@@ -16,6 +16,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.984.0",
     "webdav-server": "^2.6.2"
   }
 }
