@@ -1,12 +1,25 @@
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import type { Readable, Writable } from 'node:stream';
 import { v2 as webdav } from 'webdav-server';
+import { LocalLockManager } from './lockManager';
+import { LocalPropertyManager } from './propertyManager';
 
 class MyS3FileSystem extends webdav.FileSystem {
     private client: S3Client;
+    // パスごとのLockManagerとPropertyManagerのインスタンスをキャッシュ
+    private lockManagerCache: Map<string, webdav.ILockManager> = new Map();
+    private propertyManagerCache: Map<string, webdav.IPropertyManager> = new Map();
 
     constructor() {
-        super();
+        // FileSystemのコンストラクタにはFileSystemSerializerが必要だが、
+        // S3用FileSystemではシリアライズ不要なので、ダミーシリアライザーを渡して無効化する
+        super({
+            uid: () => 's3-filesystem',
+            serialize: (fs, callback) => callback(undefined, {}),
+            unserialize: (data, callback) => callback(undefined, new MyS3FileSystem()),
+        } as webdav.FileSystemSerializer);
+        // シリアライズを無効化
+        this.doNotSerialize();
         this.client = new S3Client({
             region: 'ap-northeast-1',
             credentials: {
@@ -20,14 +33,36 @@ class MyS3FileSystem extends webdav.FileSystem {
      * パスに対応するロックマネージャを返す
      */
     protected _lockManager(path: webdav.Path, ctx: webdav.LockManagerInfo, callback: webdav.ReturnCallback<webdav.ILockManager>): void {
-        
+        // パスを文字列に変換してキーとして使用
+        const pathKey = path.toString();
+
+        // キャッシュに存在する場合はそれを返す
+        let lockManager = this.lockManagerCache.get(pathKey);
+        if (!lockManager) {
+            // 存在しない場合は新規作成してキャッシュに保存
+            lockManager = new LocalLockManager();
+            this.lockManagerCache.set(pathKey, lockManager);
+        }
+
+        callback(undefined, lockManager);
     }
 
     /**
      * パスに対応するプロパティマネージャを返す
      */
     protected _propertyManager(path: webdav.Path, ctx: webdav.PropertyManagerInfo, callback: webdav.ReturnCallback<webdav.IPropertyManager>): void {
-        
+        // パスを文字列に変換してキーとして使用
+        const pathKey = path.toString();
+
+        // キャッシュに存在する場合はそれを返す
+        let propertyManager = this.propertyManagerCache.get(pathKey);
+        if (!propertyManager) {
+            // 存在しない場合は新規作成してキャッシュに保存
+            propertyManager = new LocalPropertyManager();
+            this.propertyManagerCache.set(pathKey, propertyManager);
+        }
+
+        callback(undefined, propertyManager);
     }
 
     /**
