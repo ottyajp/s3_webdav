@@ -173,7 +173,7 @@ class MyS3FileSystem extends webdav.FileSystem {
     protected _openWriteStream(path: webdav.Path, ctx: webdav.OpenWriteStreamInfo, callback: webdav.ReturnCallback<Writable>): void {
         const s3Key = this.pathToS3Key(path);
         
-        // PassThroughストリームを作成して、データをバッファリングしながらS3にアップロード
+        // PassThroughストリームを作成して、データをバッファリングしてからS3にアップロード
         const stream = new PassThrough();
         const chunks: Buffer[] = [];
 
