@@ -175,15 +175,16 @@ class MyS3FileSystem extends webdav.FileSystem {
         
         // PassThroughストリームを作成して、データをバッファリングしながらS3にアップロード
         const stream = new PassThrough();
-        let buffer = Buffer.alloc(0);
+        const chunks: Buffer[] = [];
 
         // ストリームからデータを読み取ってバッファに蓄積
         stream.on('data', (chunk: Buffer) => {
-            buffer = Buffer.concat([buffer, chunk]);
+            chunks.push(chunk);
         });
 
         // ストリームが終了したらS3にアップロード
         stream.on('end', () => {
+            const buffer = Buffer.concat(chunks);
             const putCommand = new PutObjectCommand({
                 Bucket: this.bucketName,
                 Key: s3Key,
